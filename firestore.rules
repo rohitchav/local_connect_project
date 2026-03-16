@@ -1,0 +1,113 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Fields:
+    //   - displayName: string (required)
+    //   - email: string (required)
+    //   - role: string (required, 'user' or 'admin')
+    //
+    // Collection: providers
+    // Fields:
+    //   - name: string (required)
+    //   - serviceType: string (required)
+    //   - village: string (required)
+    //   - phone: string (required)
+    //   - experience: number (optional)
+    //   - description: string (optional)
+    //   - ownerUid: string (required)
+    //   - createdAt: timestamp (required)
+    //   - averageRating: number (optional)
+    //   - totalReviews: number (optional)
+    //
+    // Collection: reviews
+    // Fields:
+    //   - providerId: string (required)
+    //   - userId: string (required)
+    //   - userName: string (required)
+    //   - userPhoto: string (optional)
+    //   - rating: number (required, 1-5)
+    //   - comment: string (optional)
+    //   - createdAt: timestamp (required)
+    //
+    // ===============================================================
+
+    // Helper Functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+         (request.auth.token.email == "rohitchavan4007@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    function isValidServiceProvider(data) {
+      return data.keys().hasAll(['name', 'serviceType', 'village', 'phone', 'ownerUid', 'createdAt']) &&
+             data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
+             data.serviceType is string && data.serviceType.size() > 0 &&
+             data.village is string && data.village.size() > 0 &&
+             data.phone is string && data.phone.size() >= 10 && data.phone.size() <= 15 &&
+             (!('whatsapp' in data) || (data.whatsapp is string && data.whatsapp.size() >= 10 && data.whatsapp.size() <= 15)) &&
+             data.ownerUid == request.auth.uid &&
+             data.createdAt is timestamp &&
+             (!('averageRating' in data) || (data.averageRating is number && data.averageRating >= 0 && data.averageRating <= 5)) &&
+             (!('totalReviews' in data) || (data.totalReviews is number && data.totalReviews >= 0));
+    }
+
+    function isValidReview(data) {
+      return data.keys().hasAll(['providerId', 'userId', 'userName', 'rating', 'createdAt']) &&
+             data.providerId is string &&
+             data.userId == request.auth.uid &&
+             data.userName is string && data.userName.size() > 0 &&
+             data.rating is number && data.rating >= 1 && data.rating <= 5 &&
+             (!('comment' in data) || (data.comment is string && data.comment.size() <= 500)) &&
+             data.createdAt is timestamp;
+    }
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['displayName', 'email']) &&
+             data.displayName is string && data.displayName.size() > 0 &&
+             data.email is string && data.email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    // Rules
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow create: if isAuthenticated() && isOwner(userId) && isValidUser(request.resource.data);
+      allow update: if isAuthenticated() && isOwner(userId) && isValidUser(request.resource.data) &&
+                    (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['role']) || isAdmin());
+    }
+
+    match /providers/{providerId} {
+      allow read: if true; // Public listings
+      allow create: if isAuthenticated() && isValidServiceProvider(request.resource.data);
+      allow update: if isAuthenticated() && 
+                    (
+                      isOwner(resource.data.ownerUid) || 
+                      isAdmin() || 
+                      // Allow anyone to update rating fields if they are submitting a review
+                      request.resource.data.diff(resource.data).affectedKeys().hasOnly(['averageRating', 'totalReviews'])
+                    ) && 
+                    isValidServiceProvider(request.resource.data);
+      allow delete: if isAuthenticated() && (isOwner(resource.data.ownerUid) || isAdmin());
+    }
+
+    match /reviews/{reviewId} {
+      allow read: if true;
+      allow create: if isAuthenticated() && isValidReview(request.resource.data) && 
+                    reviewId == request.resource.data.providerId + "_" + request.auth.uid;
+      allow update: if isAuthenticated() && isOwner(resource.data.userId) && isValidReview(request.resource.data);
+      allow delete: if isAuthenticated() && (isOwner(resource.data.userId) || isAdmin());
+    }
+  }
+}

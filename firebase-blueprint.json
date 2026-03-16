@@ -1,0 +1,97 @@
+{
+  "entities": {
+    "ServiceProvider": {
+      "title": "Service Provider",
+      "description": "A local worker offering services in Phaltan Taluka.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Full name of the provider."
+        },
+        "serviceType": {
+          "type": "string",
+          "description": "Category of service (e.g., Electrician, Plumber)."
+        },
+        "village": {
+          "type": "string",
+          "description": "Village or area within Phaltan Taluka."
+        },
+        "phone": {
+          "type": "string",
+          "description": "Contact phone number."
+        },
+        "whatsapp": {
+          "type": "string",
+          "description": "WhatsApp contact number."
+        },
+        "experience": {
+          "type": "number",
+          "description": "Years of experience."
+        },
+        "description": {
+          "type": "string",
+          "description": "Short description of the work provided."
+        },
+        "ownerUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the person who added the listing."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the listing was created."
+        },
+        "averageRating": {
+          "type": "number",
+          "description": "Average star rating."
+        },
+        "totalReviews": {
+          "type": "number",
+          "description": "Total number of reviews received."
+        }
+      },
+      "required": ["name", "serviceType", "village", "phone", "ownerUid"]
+    },
+    "Review": {
+      "title": "Review",
+      "description": "A user review for a service provider.",
+      "type": "object",
+      "properties": {
+        "providerId": { "type": "string" },
+        "userId": { "type": "string" },
+        "userName": { "type": "string" },
+        "userPhoto": { "type": "string" },
+        "rating": { "type": "number" },
+        "comment": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["providerId", "userId", "userName", "rating"]
+    },
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Profile information for a platform user.",
+      "type": "object",
+      "properties": {
+        "displayName": { "type": "string" },
+        "email": { "type": "string" },
+        "role": { "type": "string", "enum": ["user", "admin"] }
+      },
+      "required": ["displayName", "email"]
+    }
+  },
+  "firestore": {
+    "providers": {
+      "schema": "ServiceProvider",
+      "description": "Collection of all service provider listings."
+    },
+    "users": {
+      "schema": "UserProfile",
+      "description": "User profile data."
+    },
+    "reviews": {
+      "schema": "Review",
+      "description": "User reviews for service providers."
+    }
+  }
+}
